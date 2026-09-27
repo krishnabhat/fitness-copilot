@@ -117,6 +117,7 @@ def load_template_map():
                 "primary": t.get("primary_muscle_group"),
                 "secondary": t.get("secondary_muscle_groups") or [],
                 "type": t.get("type"),
+                "equipment": t.get("equipment"),
             }
         with open(TEMPLATE_CACHE, "w") as f:
             json.dump(mapping, f)

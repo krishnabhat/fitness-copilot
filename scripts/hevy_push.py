@@ -40,6 +40,36 @@ import hevy_sync  # noqa: E402
 
 ACTIVE_FILE = os.path.expanduser(
     "~/.claude/skills/fitness-copilot/profile/.hevy_active_routine.json")
+EQUIPMENT_FILE = os.path.expanduser(
+    "~/.claude/skills/fitness-copilot/profile/.equipment.json")
+
+
+def load_equipment_policy():
+    """Owned-equipment policy (or None to disable the guard). See profile/.equipment.json."""
+    if not os.path.exists(EQUIPMENT_FILE):
+        return None
+    try:
+        return json.load(open(EQUIPMENT_FILE))
+    except Exception:
+        return None
+
+
+def equipment_ok(title, equipment, policy):
+    """True if this exercise is doable with the athlete's gear.
+    Allowed if: title is explicitly allowed / a permitted cardio; else its HEVY
+    equipment category is in allowed_categories. Explicit title_deny always blocks."""
+    title = title or ""
+    if title in (policy.get("title_deny") or []):
+        return False
+    if title in (policy.get("title_allow") or []):
+        return True
+    if title in (policy.get("cardio_allow") or []):
+        return True
+    allowed = policy.get("allowed_categories") or []
+    # Unknown/missing equipment (older cache) → don't false-block; treat as allowed.
+    if equipment is None:
+        return True
+    return equipment in allowed
 
 
 def load_active():
@@ -243,6 +273,8 @@ def main():
                    help="also add warm-up items as exercises in the routine")
     p.add_argument("--new-routine", action="store_true",
                    help="force-create a new routine instead of updating the rolling one")
+    p.add_argument("--allow-any-equipment", action="store_true",
+                   help="bypass the owned-equipment guard (profile/.equipment.json)")
     args = p.parse_args()
 
     raw = sys.stdin.read() if args.spec == "-" else open(args.spec).read()
@@ -267,14 +299,21 @@ def main():
         notes_parts.append(spec["why"])
     routine_notes = " — ".join(notes_parts)[:480]
 
+    policy = load_equipment_policy()
+
     ss_registry = {}
     routine_exercises = []
-    matched, skipped = [], []
+    matched, skipped, blocked = [], [], []
     for ex in collect_exercises(spec, args.include_warmup):
         name = ex.get("name")
         tid, title_match, how = resolve_template(name, idx)
         if not tid:
             skipped.append(name)
+            continue
+        # Equipment guard: never push a move that needs gear the athlete doesn't own.
+        equip = (tmap.get(tid) or {}).get("equipment")
+        if policy and not equipment_ok(title_match, equip, policy):
+            blocked.append((name, title_match, equip))
             continue
         matched.append((name, title_match, how))
         rex = {
@@ -288,6 +327,15 @@ def main():
                      if ex.get("_warmup") else make_sets(ex)),
         }
         routine_exercises.append(rex)
+
+    if blocked and not args.allow_any_equipment:
+        lines = ["ERROR: these exercises need equipment you don't have — refusing to push.",
+                 "  (allowed: " + ", ".join(policy.get("allowed_categories", [])) + ")"]
+        for name, tmatch, equip in blocked:
+            lines.append(f"   ✗ {tmatch or name}  →  needs '{equip}'")
+        lines.append("  Fix: swap to a dumbbell / resistance_band / bodyweight movement, "
+                     "then re-run. Override with --allow-any-equipment if you really have it.")
+        sys.exit("\n".join(lines))
 
     if not routine_exercises:
         sys.exit("ERROR: no exercises could be matched to HEVY templates; nothing to create.\n"
