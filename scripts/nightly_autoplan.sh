@@ -57,6 +57,8 @@ cd "$WORKDIR" 2>/dev/null
   python3 "$SKILL_DIR/scripts/activity_log.py" --sync-hevy 2>/dev/null || true
   [ -f "$SKILL_DIR/profile/.oura_key" ] && \
     python3 "$SKILL_DIR/scripts/oura_sync.py" --days 3 2>/dev/null || true
+  [ -f "$SKILL_DIR/profile/.withings_key" ] && \
+    python3 "$SKILL_DIR/scripts/withings_sync.py" --sync --days 5 2>/dev/null || true
   python3 "$SKILL_DIR/scripts/activity_log.py" --dedupe 2>/dev/null || true
 
   # Gate: only plan a new workout if the previously planned one was completed
