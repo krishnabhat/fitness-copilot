@@ -45,7 +45,7 @@ HEALTH = os.path.join(SKILL, "profile/health_metrics.json")
 def vault_path():
     if not os.path.exists(VAULT_FILE):
         return None
-    p = open(VAULT_FILE).read().strip()
+    p = open(VAULT_FILE).read().rstrip("\r\n")   # keep trailing spaces in folder names
     return p or None
 
 
@@ -381,9 +381,11 @@ def main():
     args = p.parse_args()
 
     if args.set_vault:
-        _write(VAULT_FILE, args.set_vault.strip() + "\n")
+        # Strip only the newline — NOT spaces. Some iCloud vault folder names end in a
+        # trailing space, and stripping it points us at the wrong (duplicate) folder.
+        _write(VAULT_FILE, args.set_vault.rstrip("\r\n") + "\n")
         os.chmod(VAULT_FILE, 0o600)
-        print(f"✓ vault set: {args.set_vault}")
+        print(f"✓ vault set: [{args.set_vault}]")
         return
     if args.html:
         print("✓ " + export_html_file(args.html));
