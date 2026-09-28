@@ -346,6 +346,21 @@ def main():
     with open(out, "w") as f:
         f.write(htmldoc)
 
+    # Save the spec next to the HTML so the Obsidian note renders from the rich spec,
+    # then mirror this plan into the vault (best-effort; never break rendering).
+    try:
+        with open(os.path.splitext(out)[0] + ".spec.json", "w") as f:
+            json.dump(spec, f)
+    except Exception:
+        pass
+    try:
+        import obsidian_export
+        if obsidian_export.vault_path():
+            obsidian_export.export_html_file(out)
+            obsidian_export.write_index()
+    except Exception:
+        pass
+
     if args.open:
         try:
             subprocess.run(["open", out], check=False)
