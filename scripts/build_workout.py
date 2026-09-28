@@ -236,6 +236,125 @@ section.block,section.pane,.why,.fuel .f{background:#fff;border-color:#ddd;}
 """
 
 
+def gather_context():
+    """Live snapshot of the data a session is programmed from — Oura recovery, Withings
+    body comp, active injuries/illness, recent Telegram-reported notes, mesocycle phase,
+    and recent training. Best-effort: returns {} on any failure so rendering never breaks."""
+    d = os.path.dirname(os.path.abspath(__file__))
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    from datetime import date, timedelta
+    ctx = {"as_of": date.today().isoformat()}
+    try:
+        import health_metrics
+        m = health_metrics.load().get("metrics", {})
+
+        def latest(k):
+            rows = m.get(k) or []
+            return (rows[-1].get("value"), rows[-1].get("date")) if rows else None
+        rec, body = [], []
+        for k, label, unit in [("readiness", "Readiness", ""), ("hrv", "HRV", "ms"),
+                               ("resting_hr", "Resting HR", "bpm"), ("vo2max", "VO2max", "ml/kg/min")]:
+            v = latest(k)
+            if v:
+                rec.append((label, f"{v[0]}{(' ' + unit) if unit else ''}", v[1]))
+        for k, label, unit in [("weight", "Weight", "lb"), ("bodyfat", "Bodyfat", "%"),
+                               ("lean_mass", "Lean mass", "lb"), ("muscle_mass", "Muscle mass", "lb")]:
+            v = latest(k)
+            if v:
+                body.append((label, f"{v[0]}{(' ' + unit) if unit else ''}", v[1]))
+        ctx["recovery"], ctx["body"] = rec, body
+    except Exception:
+        pass
+    try:
+        import injuries
+        items = []
+        for i in injuries.active():
+            reads = i.get("readings") or []
+            sev = reads[-1].get("severity") if reads else "?"
+            items.append(f'{i.get("kind", "injury")}: {i.get("part")} — latest {sev}/10')
+        ctx["injuries"] = items
+    except Exception:
+        pass
+    try:
+        import notes
+        from datetime import date, timedelta
+        cutoff = (date.today() - timedelta(days=7)).isoformat()
+        rows = [n for n in notes.read_all() if n.get("date", "") >= cutoff]
+        ctx["notes"] = [{"date": n.get("date", ""), "kind": n.get("kind", "note"),
+                         "red": n.get("red_flag"), "text": (n.get("text", "") or "")[:160]}
+                        for n in rows[-8:]]
+    except Exception:
+        pass
+    try:
+        import io
+        import contextlib
+        import mesocycle
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            mesocycle.status()
+        ctx["mesocycle"] = " ".join(buf.getvalue().strip().split("\n")[:2])
+    except Exception:
+        pass
+    try:
+        import activity_log as al
+        rows = sorted(al.read_all(), key=lambda e: e.get("date", ""))[-4:]
+        ctx["recent"] = [{"date": e.get("date", ""), "title": e.get("title", "")} for e in rows]
+    except Exception:
+        pass
+    return ctx
+
+
+def render_context_panel(ctx):
+    """Render the 'why this session' context snapshot as an HTML pane."""
+    if not ctx or not any(ctx.get(k) for k in ("recovery", "body", "injuries", "notes", "recent")):
+        return ""
+
+    def kv_table(rows, title):
+        if not rows:
+            return ""
+        trs = "".join(
+            f"<tr><td style='color:var(--mut);padding:2px 10px 2px 0'>{esc(a)}</td>"
+            f"<td style='font-weight:600'>{esc(b)}</td>"
+            f"<td style='color:var(--mut);font-size:12px;padding-left:10px'>{esc(c)}</td></tr>"
+            for a, b, c in rows)
+        return (f"<div style='margin:8px 0'><div style='color:var(--acc2);font-size:12.5px;"
+                f"font-weight:700;margin-bottom:3px'>{title}</div>"
+                f"<table style='border-collapse:collapse'>{trs}</table></div>")
+    parts = [kv_table(ctx.get("recovery"), "Recovery — Oura"),
+             kv_table(ctx.get("body"), "Body composition — Withings")]
+    if ctx.get("mesocycle"):
+        parts.append(f"<div style='margin:8px 0'><span style='color:var(--acc2);font-size:12.5px;"
+                     f"font-weight:700'>Periodization</span> "
+                     f"<span style='font-size:13.5px'>{esc(ctx['mesocycle'])}</span></div>")
+    inj = ctx.get("injuries")
+    inj_html = ("<ul style='margin:4px 0 0;padding-left:18px;font-size:13px'>"
+                + "".join(f"<li>{esc(x)}</li>" for x in inj) + "</ul>") if inj \
+        else " <span style='font-size:13.5px'>none active</span>"
+    parts.append(f"<div style='margin:8px 0'><span style='color:var(--acc2);font-size:12.5px;"
+                 f"font-weight:700'>Active injuries / illness</span>{inj_html}</div>")
+    if ctx.get("notes"):
+        lis = "".join(
+            f"<li><span style='color:var(--mut)'>{esc(n['date'])}</span> "
+            f"{'🚩 ' if n.get('red') else ''}{esc(n['text'])}</li>" for n in ctx["notes"])
+        parts.append(f"<div style='margin:8px 0'><div style='color:var(--acc2);font-size:12.5px;"
+                     f"font-weight:700;margin-bottom:3px'>What you told me + recent notes (last 7d)</div>"
+                     f"<ul style='margin:0;padding-left:18px;font-size:13px'>{lis}</ul></div>")
+    if ctx.get("recent"):
+        lis = "".join(f"<li><span style='color:var(--mut)'>{esc(r['date'])}</span> "
+                      f"{esc(r['title'])}</li>" for r in ctx["recent"])
+        parts.append(f"<div style='margin:8px 0'><div style='color:var(--acc2);font-size:12.5px;"
+                     f"font-weight:700;margin-bottom:3px'>Recent training</div>"
+                     f"<ul style='margin:0;padding-left:18px;font-size:13px'>{lis}</ul></div>")
+    inner = "".join(p for p in parts if p)
+    return (f"<section class='pane' style='border-left:3px solid var(--acc2)'>"
+            f"<h2>📊 Context this session was built from</h2>"
+            f"<div style='font-size:12px;color:var(--mut);margin:-4px 0 10px'>"
+            f"Your data as of {esc(ctx.get('as_of', ''))} — Oura recovery, Withings body comp, "
+            f"your Telegram reports, injuries, and recent training. This is what shaped the plan below.</div>"
+            f"{inner}</section>")
+
+
 def build_html(spec):
     title = esc(spec.get("title", "Workout"))
     date = esc(spec.get("date", "today"))
@@ -251,6 +370,14 @@ def build_html(spec):
 
     why = (f'<div class="why"><b>Why today:</b> {esc(spec["why"])}</div>'
            if spec.get("why") else "")
+
+    # Show the actual data snapshot this session was programmed from (unless suppressed).
+    context_panel = ""
+    if spec.get("show_context", True):
+        try:
+            context_panel = render_context_panel(gather_context())
+        except Exception:
+            context_panel = ""
 
     panes = []
     if spec.get("warmup"):
@@ -314,6 +441,7 @@ def build_html(spec):
     {chips_html}
   </header>
   {why}
+  {context_panel}
   {body}
   <div class="disclaimer">Generated by the fitness-copilot skill. Coaching guidance,
   not medical advice — stop and seek care for any red-flag symptom (chest pain,
@@ -348,6 +476,11 @@ def main():
 
     # Save the spec next to the HTML so the Obsidian note renders from the rich spec,
     # then mirror this plan into the vault (best-effort; never break rendering).
+    try:
+        if spec.get("show_context", True):
+            spec.setdefault("_context", gather_context())
+    except Exception:
+        pass
     try:
         with open(os.path.splitext(out)[0] + ".spec.json", "w") as f:
             json.dump(spec, f)

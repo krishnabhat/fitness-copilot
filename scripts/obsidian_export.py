@@ -173,12 +173,40 @@ def html_to_markdown(path):
 
 # ---------- spec -> markdown (cleanest; used for new plans) ----------
 
+def _context_markdown(c):
+    """Render the plan's captured data snapshot (Oura/Withings/injuries/notes/etc.)."""
+    if not c:
+        return ""
+    L = [f"## Context this session was built from", "",
+         f"*Your data as of {c.get('as_of','')} — the inputs that shaped this plan.*", ""]
+    if c.get("recovery"):
+        L.append("**Recovery (Oura):** " + " · ".join(f"{a} {b} ({d})" for a, b, d in c["recovery"]))
+    if c.get("body"):
+        L.append("**Body comp (Withings):** " + " · ".join(f"{a} {b} ({d})" for a, b, d in c["body"]))
+    if c.get("mesocycle"):
+        L.append(f"**Periodization:** {c['mesocycle']}")
+    inj = c.get("injuries")
+    L.append("**Active injuries/illness:** " + ("; ".join(inj) if inj else "none active"))
+    if c.get("notes"):
+        L.append("\n**What you told me + recent notes (7d):**")
+        for n in c["notes"]:
+            L.append(f"- {n.get('date','')} {'🚩 ' if n.get('red') else ''}{n.get('text','')}")
+    if c.get("recent"):
+        L.append("\n**Recent training:**")
+        for r in c["recent"]:
+            L.append(f"- {r.get('date','')} — {r.get('title','')}")
+    L.append("")
+    return "\n".join(L)
+
+
 def spec_to_markdown(spec):
     L = []
     if spec.get("focus"):
         L.append(f"_{spec['focus']}_\n")
     if spec.get("why"):
         L.append(f"> {spec['why']}\n")
+    if spec.get("_context"):
+        L.append(_context_markdown(spec["_context"]))
     meta = []
     for k in ("duration_min", "location"):
         if spec.get(k):
