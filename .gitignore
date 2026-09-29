@@ -20,3 +20,7 @@ workouts/
 plans/
 reports/
 **/__pycache__/
+
+# Internal planning docs — keep local, not on the public repo
+fitness-copilot.product-spec.md
+reference/golden-scenarios.md
