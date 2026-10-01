@@ -83,6 +83,47 @@ def bmi(data):
     return round(kg / ((h / 100) ** 2), 1)
 
 
+def rhr_trend(data, days=7, threshold=2.0):
+    """Robust weekly resting-HR trend: median of the last `days` vs the prior `days`.
+    Median resists single-day spikes (e.g. one poor night). Returns a dict describing
+    the trend, or None if there isn't enough data. 'rising' means resting HR is creeping
+    up week-over-week — an early over-reaching signal even when today's readiness is fine."""
+    import statistics
+    vals = []
+    for e in data.get("metrics", {}).get("resting_hr", []):
+        v = _num(e.get("value"))
+        if v is not None:
+            vals.append(v)
+    if len(vals) < days + 3:
+        return None
+    last, prev = vals[-days:], vals[-2 * days:-days]
+    if len(prev) < max(3, days - 3):
+        return None
+    ml, mp = statistics.median(last), statistics.median(prev)
+    delta = ml - mp
+    direction = "rising" if delta >= threshold else ("falling" if delta <= -threshold else "stable")
+    return {"direction": direction, "delta": round(delta, 1),
+            "last_median": round(ml, 1), "prev_median": round(mp, 1), "days": days}
+
+
+def print_autoregulation(data):
+    """Emit the resting-HR trend line the planner reads to decide a trend-based back-off."""
+    t = rhr_trend(data)
+    if not t:
+        return
+    print()
+    if t["direction"] == "rising":
+        print(f"⚠ AUTOREGULATION — RESTING-HR TREND: RISING {t['delta']:+.1f} bpm "
+              f"({t['days']}d median {t['prev_median']}→{t['last_median']} bpm). "
+              f"→ BACK OFF today: cut volume ~30–40% and cap intensity (more Zone 2 / mobility), "
+              f"EVEN IF today's readiness looks fine. A rising weekly resting HR is an early "
+              f"over-reaching signal a single good readiness reading can mask.")
+    else:
+        print(f"Autoregulation — resting-HR {t['days']}d trend: {t['direction']} "
+              f"({t['delta']:+.1f} bpm, median {t['prev_median']}→{t['last_median']}). "
+              f"No trend-based back-off.")
+
+
 def summary(data):
     print("=== Health & fitness metrics ===")
     h = data.get("height_cm")
@@ -104,6 +145,7 @@ def summary(data):
                 delta = b_ - a
                 line += f"   since {series[0]['date']}: {delta:+.1f} ({(delta/a*100):+.0f}%)"
         print(line)
+    print_autoregulation(data)
 
 
 def due(data, verbose=True):

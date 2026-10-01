@@ -38,7 +38,12 @@ then create it as a routine in HEVY so it's ready for my next workout.
 Check my latest readiness via `python3 scripts/health_metrics.py --summary` (Oura
 HRV, resting HR, readiness score): if HRV is trending down / resting HR up / readiness
 low, scale today down (partial deload — less volume, lower intensity); otherwise
-program normally. Check `python3 scripts/injuries.py --status` for any tracked injury and
+program normally. RESTING-HR TREND OVERRIDE: the summary prints a resting-HR 7-day
+trend line; if it says RISING / "BACK OFF", program a deliberate back-off TODAY
+(~30-40% less volume, lower intensity, more Zone 2 / mobility) EVEN IF today's readiness
+score looks fine — a rising weekly resting HR is an early over-reaching signal that one
+good readiness reading can mask. Note in the plan's "why" that the back-off is driven by
+the rising resting-HR trend. Check `python3 scripts/injuries.py --status` for any tracked injury and
 its daily 1-10 trend: program around it, progressively reintroduce load as severity drops,
 and return that area to normal once it resolves. ALSO run `python3 scripts/notes.py --recent 7`
 and respect any pain/injury/status I reported: program around a sore/injured area (avoid loading it, swap to
