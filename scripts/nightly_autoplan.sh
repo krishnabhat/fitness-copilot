@@ -33,12 +33,34 @@ Apply PROGRESSIVE OVERLOAD: check `python3 scripts/hevy_sync.py --progress` and
 `python3 scripts/mesocycle.py --status`, then set each lift's targets to beat my
 last comparable session via double-progression, programmed to the current
 mesocycle phase (build weeks ramp volume/intensity; a deload week backs off ~40–50%).
+HARD TIME CAP: the WHOLE session (warm-up + work + core finisher + cooldown) must fit
+30-45 MINUTES MAX. Set `duration_min` accordingly and cut volume to fit — never exceed 45.
+End the session with a 5-8 min spine-safe CORE FINISHER (spec field `core_finisher`)
+chosen to complement the day's work: anti-movement only (plank, side plank, bird dog,
+dead bug, suitcase carry, renegade row). NEVER loaded spinal flexion (no crunches,
+sit-ups, hanging leg raises, ab wheel) — disc degeneration.
 Render the HTML session page,
 then create it as a routine in HEVY so it's ready for my next workout.
-Check my latest readiness via `python3 scripts/health_metrics.py --summary` (Oura
-HRV, resting HR, readiness score): if HRV is trending down / resting HR up / readiness
-low, scale today down (partial deload — less volume, lower intensity); otherwise
-program normally. RESTING-HR TREND OVERRIDE: the summary prints a resting-HR 7-day
+FIRST, before anything else, run `python3 scripts/health_metrics.py --readiness-check`.
+It prints today's readiness/HRV/resting HR WITH THE AGE of each reading and a verdict.
+- Verdict STALE: the numbers are more than 2 days old. Re-run `python3 scripts/oura_sync.py
+  --days 3`, then re-check. If it is still stale, program CONSERVATIVELY and say plainly in
+  the plan's "why" that recovery data was unavailable — never present old readings as current.
+- Verdict BACK_OFF: scale today down (~30-40% less volume, capped intensity) and say why.
+- Verdict OK: program normally.
+NEVER plan off a readiness reading older than 2 days.
+SECOND, run `python3 scripts/build_workout.py --cap` and obey the ceiling it prints.
+`duration_min` must be <= that max or the renderer REFUSES the spec. When the ceiling is
+tight (20-30 min), keep the compounds and the load and cut the isolation tail: 3-5 main
+exercises, all supersetted, 2-3 sets, 30-60 s rest, RIR 1-2, core finisher 4-5 min / 2
+moves. A short session is dense, not a scaled-down long one.
+NEVER program an exercise whose name contains an entry from `title_deny` in
+profile/.equipment.json (currently: Pallof, any variant). The renderer and the HEVY push
+both refuse it. For anti-rotation use suitcase carry, renegade row, bird dog or plank
+shoulder tap. Also check my latest numbers via
+`python3 scripts/health_metrics.py --summary` (Oura HRV, resting HR, readiness score): if
+HRV is trending down / resting HR up / readiness low, scale today down (partial deload —
+less volume, lower intensity); otherwise program normally. RESTING-HR TREND OVERRIDE: the summary prints a resting-HR 7-day
 trend line; if it says RISING / "BACK OFF", program a deliberate back-off TODAY
 (~30-40% less volume, lower intensity, more Zone 2 / mobility) EVEN IF today's readiness
 score looks fine — a rising weekly resting HR is an early over-reaching signal that one
@@ -68,6 +90,11 @@ cd "$WORKDIR" 2>/dev/null
   [ -f "$SKILL_DIR/profile/.obsidian_vault" ] && \
     python3 "$SKILL_DIR/scripts/obsidian_export.py" --body-comp --index 2>/dev/null || true
   python3 "$SKILL_DIR/scripts/activity_log.py" --dedupe 2>/dev/null || true
+
+  # Recovery freshness check — runs EVERY day, before the gate decides whether to write
+  # a new plan or re-send the queued one. A plan can wait days behind the gate, so the
+  # decision to re-send is just as much a training decision as writing a new one.
+  python3 "$SKILL_DIR/scripts/health_metrics.py" --readiness-check || true
 
   # Gate: only plan a new workout if the previously planned one was completed
   # (i.e. a workout was logged in HEVY since we last planned). Otherwise skip.

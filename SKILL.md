@@ -56,10 +56,20 @@ Before programming anything, ground yourself in the athlete's current reality. I
 If the profile or HEVY data is missing, say what you're missing and proceed with clearly-stated assumptions — never stall.
 
 ### Step 2 — Reason like all three experts
+- **Readiness lens (do this FIRST, every single day):** run
+  `python3 ~/.claude/skills/fitness-copilot/scripts/health_metrics.py --readiness-check`. It prints
+  readiness / HRV / resting HR **with the age of each reading** and a verdict. **Never program off a
+  readiness reading more than 2 days old** — on STALE, re-run `oura_sync.py --days 3`; if it is still
+  stale, program conservatively and say so in the plan rather than presenting old readings as current.
+  On BACK_OFF, scale today down ~30-40% and say why. This applies equally to **re-sending a queued
+  plan** — a plan waiting behind the completion gate must be rebuilt from its spec so its recovery
+  panel shows today, not the night it was written. Oura syncs automatically; **Apple Health has no
+  cloud API** (manual `export.zip` via `applehealth_import.py`), so the check reports the age of the
+  last import instead of pretending it is live.
 - **Doctor lens:** Any red flags? Any injury/condition that changes loading, ROM, or intensity today? Anything in the labs that matters (e.g. low ferritin → endurance capacity; lipid/glucose → conditioning emphasis)?
 - **Coach lens:** Where are they in their week/mesocycle? What's recovered vs. fatigued from HEVY history? What's the highest-leverage stimulus today toward their goal? Apply progressive overload vs. last comparable session.
 - **Equipment lens:** Program for the tools the athlete actually has today. A garage gym (barbell + rack + some dumbbells) yields different exercise selection than a full commercial gym, which differs again from minimal/home or travel/bodyweight. Read `equipment`/`location` from the profile (or ask), then pick the best available tool for each movement pattern — see `reference/equipment-profiles.md` for substitutions. Set the session's `location` and `equipment` fields so the HTML reflects the real setup.
-- **Time lens:** Fit the session to the time the athlete has *today*. Use the profile's typical session length as the default, but always honor the time available in the readiness check — a 20-minute day and a 90-minute day are different sessions, not the same session rushed. See "Time-capped programming" in `reference/training.md` for how to scale (priority order, density techniques, what to cut first). Make the total session — warm-up + work + rest + cooldown — actually fit the budget, and set the spec's `duration_min` to match.
+- **Time lens (HARD CAP 30-45 min):** The whole session — warm-up + work + core finisher + cooldown — must fit **30-45 minutes max**. Set `duration_min` and cut volume to fit; never exceed 45. Use the profile's typical session length as the default, but always honor the time available in the readiness check — a 30-minute day and a 45-minute day are different sessions, not the same session rushed. See "Time-capped programming" in `reference/training.md` for how to scale (priority order, density techniques, what to cut first). Make the total session — warm-up + work + rest + core finisher + cooldown — actually fit the budget, and set the spec's `duration_min` to match. The core finisher comes **out of** the budget, not on top of it.
 - **Nutritionist lens:** Does fueling/recovery need to change to support this block? Pre/intra/post for today's session?
 
 ### Step 3 — Deliver the plan as an HTML session page
@@ -81,6 +91,9 @@ Every workout session is delivered as a **self-contained HTML file**, not just c
 **Every session HTML must include — non-negotiable:**
 - **A "how-to" YouTube link for every exercise** (warm-up, main, conditioning, cooldown). The renderer auto-generates a proper-form YouTube search link from the exercise name; only set an explicit `video` URL when you have a specific high-quality demo in mind.
 - **Warm-up** (general → specific) and **cool-down / mobility** sections.
+- **A spine-safe CORE FINISHER as the last 5-8 minutes** (spec field `core_finisher`). Every session ends with one — strength, HIIT, run, whatever. Pick movements that complement what was just trained (see "Core finisher" in `reference/training.md`). **Anti-movement ONLY**: plank, side plank, bird dog, dead bug, suitcase carry, renegade row, plank shoulder tap. **NEVER loaded spinal flexion** — no crunches, sit-ups, bicycle crunches, Russian twists, hanging leg raises, or ab wheel (disc degeneration). Keep the cool-down to a 2-3 min HR downshift after it. Respect injuries: nothing that loads an injured or painful area. Standalone core/mobility sessions set `"type": "core"` and don't need a separate finisher.
+- **An equipment qualifier in every exercise name** where the tool is not obvious — `Pallof Press (Band)`, not a bare `Pallof Press`; `Floor Press (Dumbbell)`, not `DB Floor Press`. A bare name reads like the cable/barbell version and is alarming to an athlete who owns neither. `build_workout.py` now REFUSES to render a plan whose names imply gear the athlete lacks (cable, barbell, kettlebell, machine variants…) — the same rail `hevy_push.py` applies to HEVY routines, extended to the rendered page, since an HTML-only move used to escape the check entirely.
+- **Two more rails `build_workout.py` enforces by refusing to render** (both added 2026-11-12): (1) the **do-not-program list** — `title_deny` in `profile/.equipment.json`, matched as a case-insensitive substring, for moves the athlete can do but doesn't want (currently Pallof, any variant); (2) the **session-length cap** — `profile/.session_cap.json`, standing 30-45 min with DATED overrides that expire themselves. Run `python3 scripts/build_workout.py --cap` before setting `duration_min`; a tighter ceiling means fewer, denser exercises, never a longer session.
 - **Rest times** — per-exercise `rest_sec` and, where relevant, block-level `rest_between_exercises_sec` (e.g. for supersets/circuits). Never omit rest.
 - **Sets × reps + load/RPE/%** for each exercise, plus a per-exercise `target` (progression vs last comparable session from HEVY).
 - **Coaching cues, progression rule, fuel (pre/intra/post), and watch-outs** (stop-if red flags).
@@ -158,6 +171,10 @@ Three macOS launchd jobs run this skill headlessly (created by install.sh; logs 
 - **Ingest (every 15 min) — `com.fitness-copilot.ingest`** (`scripts/telegram_ingest.py`): logs activities the athlete texts the bot into the activity log.
 
 Delivery to the athlete's phone is via Telegram (`scripts/notify_telegram.py`, creds in `profile/.telegram`).
+Workouts are sent as **HTML** — the athlete opens them in a browser, where the dark theme reads well.
+`send_document()` can convert to PDF via headless Chrome with `--as-pdf` (or `as_pdf=True`), but that
+is opt-in: on white the muted greys wash out and it reads worse than the HTML. Tried as the default
+2026-10-26 after one truncated download, reverted 2026-10-29 — the download failure was a one-off.
 
 ## HEVY integration
 

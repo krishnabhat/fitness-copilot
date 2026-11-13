@@ -467,9 +467,11 @@ def poll(quiet=False):
     # Proactive daily injury check-ins. Piggybacks the 15-min poller: sends once per
     # injury per day, and only after 8am local so we never ping at 3am.
     try:
-        if datetime.now().hour >= 8:
+        _hr = datetime.now().hour
+        if 8 <= _hr <= 20:   # waking hours only — never at 3am, never late at night
+            _greet = "Morning 🌤" if _hr < 12 else ("Afternoon 👋" if _hr < 17 else "Evening 👋")
             for inj in injuries.needs_checkin():
-                notify_telegram.send_message(creds, f"Morning 🌤  how's your {inj['part']} "
+                notify_telegram.send_message(creds, f"{_greet}  how's your {inj['part']} "
                     "today on a scale of 1–10 (10 = worst)? Reply with a number and I'll "
                     "ease training back to normal once it's calm.")
                 injuries.mark_checkin(inj["part"])

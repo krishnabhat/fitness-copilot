@@ -78,9 +78,21 @@ A HIIT day can be a cardio-machine session OR a dumbbell/bodyweight metabolic wo
 - **Yoga styles:** Vinyasa/Power (dynamic, conditioning + mobility), Hatha (slower, alignment), Yin (long passive holds, connective tissue), Restorative (parasympathetic recovery). Use Yin/Restorative as active recovery between hard days.
 - **Programming:** 2–4 mobility/yoga touches per week; daily 5–10 min targeted drills for specific restrictions (e.g. ankles, hips, t-spine, shoulders). Breath-led, no bouncing into pain.
 
+## Core finisher (last 5-8 min of every session)
+
+Every session closes with a 5-8 min spine-safe core block (spec field `core_finisher`), after a 2–3 min easy walk/spin to bring HR down. Choose it to complement the day:
+
+- **After lower body / hinge / squat:** Yin or Hatha, hip-focused. Low lunge → lizard, half pigeon (or figure-4 on back if knees object), reclined hamstring strap, supported child's pose, legs-up-the-wall. 60–120s holds.
+- **After upper / push / pull:** Hatha, T-spine and shoulders. Thread the needle, puppy pose, open-book rotations, eagle arms, sphinx → gentle cobra, supported fish over a block.
+- **After HIIT / intervals / hard run:** Restorative, down-regulating. Long exhales (4-in / 6–8-out), supported child's pose, reclined bound angle, legs-up-the-wall, 2–3 min savasana. Goal is parasympathetic recovery, not more range.
+- **After Zone 2 / easy cardio:** Gentle vinyasa (cat-cow, down dog → low lunge flow, lizard, calf/ankle work), then a short supine twist + savasana.
+- **Full body:** one hip, one T-spine, one hamstring, one shoulder pose, then savasana.
+
+Rules: ANTI-MOVEMENT ONLY (resist motion, never create it) — plank, side plank, bird dog, dead bug, suitcase carry, renegade row, plank shoulder tap. (Pallof press is on the athlete's `title_deny` list — never program it.) NEVER loaded spinal flexion (no crunches, sit-ups, bicycle crunches, Russian twists, hanging leg raises, ab wheel). Progress by time/tempo/anti-force, never by adding flexion. Respect injuries — skip anything that loads a painful area. With a sensitive lower back, skip deep loaded forward folds and big backbends and favour supine, supported positions. On budgets ≤30 min shrink to ~10 min rather than dropping it. Standalone yoga/mobility days (`"type": "yoga"`) don't get a separate finisher.
+
 ## Time-capped programming (fit the session to the clock)
 
-The athlete's available time varies day to day. Scale the session to the budget — don't just rush a full plan. Budget the *whole* session: warm-up + main work + rest + cooldown must fit.
+The athlete's available time varies day to day. Scale the session to the budget — don't just rush a full plan. Budget the *whole* session: warm-up + main work + rest + core finisher + cooldown must fit — and the ceiling is 45 min.
 
 **Priority order — fill time from the top, cut from the bottom:**
 1. Brief specific warm-up (always keep, even if 3–5 min).
@@ -88,7 +100,7 @@ The athlete's available time varies day to day. Scale the session to the budget 
 3. Secondary compound / primary accessory.
 4. Isolation / "nice to have" accessories.
 5. Extra conditioning.
-6. Extended cooldown/mobility (keep a short version always).
+6. Extended cooldown/mobility (keep a short version always). The core finisher is not cut — on tight budgets it shrinks to ~5 min.
 
 **Levers to compress time without killing the stimulus:**
 - **Supersets/antagonist pairing** (e.g. push + pull) — rest one muscle while working another; near-halves wasted rest.
@@ -99,11 +111,9 @@ The athlete's available time varies day to day. Scale the session to the budget 
 - **Shrink ROM-warmup, not safety-warmup** — never skip ramping into heavy loads.
 
 **Rough templates by budget (general training):**
-- **15–20 min:** 5 min warm-up → one main lift OR one full-body superset/EMOM → 2 min cooldown. Pick the single biggest bang.
-- **30 min:** 5–7 min warm-up → 1 main lift (3–4 sets) + 1 antagonist superset → short cooldown.
-- **45 min:** 8 min warm-up → 2 main lifts + 1–2 accessory supersets → cooldown.
-- **60 min:** full warm-up → 2–3 main lifts + accessories → conditioning option + cooldown.
-- **75–90 min:** full warm-up → strength + accessories + conditioning + extended mobility; room for longer rest on heavy work.
+- **15–20 min:** 5 min warm-up → one main lift OR one full-body superset/EMOM → ~5 min core finisher. Pick the single biggest bang.
+- **30 min (floor):** 5 min warm-up → 1 main lift (3–4 sets) or 1 antagonist superset → 5 min core finisher → 2 min cooldown.
+- **45 min (ceiling):** 6–8 min warm-up → 1–2 main lifts + 1 accessory superset (~28 min of work) → 8 min core finisher → 2–3 min cooldown.
 - **Endurance:** scale duration directly — short = quality intervals or a brisk Z2; long = aerobic base. Keep ~10 min easy bookends.
 
 Always set the session's `duration_min` to the real budget and tell the athlete what you cut and why if time forced trade-offs.
@@ -112,7 +122,7 @@ Always set the session's `duration_min` to the real budget and tell the athlete 
 
 **Warm-up (general → specific, ~8–12 min):** 3–5 min easy cardio → dynamic mobility for the day's patterns → activation (e.g. glutes/scaps) → 2–4 ramping warm-up sets to working load.
 
-**Cooldown:** 3–5 min easy movement to bring HR down → light static stretching/breathing for primary muscles → quick log of how it felt (RPE, pain, energy).
+**Cooldown:** the core finisher (above) → 2–3 min easy movement to bring HR down → quick log of how it felt (RPE, pain, energy).
 
 ## Weekly structure heuristics
 

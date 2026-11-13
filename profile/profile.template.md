@@ -23,6 +23,7 @@
 - Days/week available + which days:
 - Typical time per session (default length):
 - Shorter/longer days you sometimes have (e.g. 20-min squeeze days, 90-min weekends):
+- Core finisher (default: last 5-8 min of every session, inside the time budget — anti-movement core only; change length or opt out here)
 - Preferred split / style:
 - Where you train (gym / home / outdoors):
 - Modalities you enjoy (strength / HIIT / running / yoga / cycling / ...):

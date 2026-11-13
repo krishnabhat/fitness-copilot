@@ -18,6 +18,7 @@ streaming XML parser so very large exports don't blow up memory.
 import argparse
 import os
 import sys
+from datetime import date
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -163,6 +164,16 @@ def main():
     # cross_dedup=True: skip an Apple workout if the same date+type session already
     # exists from another source (HEVY, Telegram, …) so we never double-count.
     new_w = sum(1 for w in workouts if activity_log.append_entry(w, cross_dedup=True))
+
+    # Stamp the import date. Apple Health has no cloud API, so the daily readiness
+    # check can't pull it — the most it can do is tell the athlete when this data
+    # went stale and to export a fresh zip. That needs a recorded date.
+    try:
+        with open(health_metrics.APPLEHEALTH_STAMP, "w") as fh:
+            fh.write(date.today().isoformat() + "\n")
+    except OSError as e:
+        print(f"  (could not record the import date: {e})")
+
     print(f"  ✓ logged {len(metric_writes)} metric readings, {new_w} new workouts "
           f"(activity log total {activity_log.count()}).")
 

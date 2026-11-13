@@ -124,6 +124,103 @@ def print_autoregulation(data):
               f"No trend-based back-off.")
 
 
+APPLEHEALTH_STAMP = os.path.expanduser(
+    "~/.claude/skills/fitness-copilot/profile/.applehealth_last_import")
+
+
+def _age_days(series):
+    """Days since the newest reading in a series, or None if there are none."""
+    if not series:
+        return None
+    try:
+        return (date.today() - datetime.fromisoformat(series[-1]["date"]).date()).days
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def readiness_check(data, max_age_days=2):
+    """TODAY's recovery picture, with the age of every number that feeds it.
+
+    This exists because a plan can sit in the queue for days behind the completion
+    gate: on 2026-11-03 the athlete trained off a plan whose recovery panel was from
+    2026-10-28. Any decision to re-send a queued plan OR to write a new one must be
+    made against readings from today, so this returns both the values and their age.
+
+    Verdicts: 'stale'   — readiness older than max_age_days; don't trust it, re-sync.
+              'back_off' — fresh, but readiness low or resting HR trending up.
+              'ok'      — fresh and clear to train as planned.
+    """
+    metrics = data.get("metrics", {})
+    out = {"values": {}, "ages": {}, "verdict": "ok", "reasons": []}
+    for key in ("readiness", "hrv", "resting_hr"):
+        series = metrics.get(key) or []
+        out["ages"][key] = _age_days(series)
+        out["values"][key] = _num(series[-1]["value"]) if series else None
+
+    r_age, r_val = out["ages"].get("readiness"), out["values"].get("readiness")
+    if r_age is None:
+        out["verdict"] = "stale"
+        out["reasons"].append("no readiness reading has ever been logged")
+    elif r_age > max_age_days:
+        out["verdict"] = "stale"
+        out["reasons"].append(f"readiness is {r_age}d old (want ≤{max_age_days}d) — "
+                              "re-run oura_sync.py before deciding anything")
+
+    trend = rhr_trend(data)
+    out["rhr_trend"] = trend
+    if out["verdict"] != "stale":
+        if r_val is not None and r_val < 70:
+            out["verdict"] = "back_off"
+            out["reasons"].append(f"readiness {r_val:.0f} is below 70")
+        if trend and trend["direction"] == "rising":
+            out["verdict"] = "back_off"
+            out["reasons"].append(
+                f"resting HR trending up {trend['delta']:+.1f} bpm "
+                f"({trend['prev_median']}→{trend['last_median']})")
+
+    # Apple Health has NO cloud API — it only arrives via a manual export.zip import.
+    # So "check Apple Health" can only mean: is the imported data still current?
+    stamp = None
+    if os.path.exists(APPLEHEALTH_STAMP):
+        try:
+            stamp = open(APPLEHEALTH_STAMP).read().strip()[:10]
+        except OSError:
+            stamp = None
+    out["applehealth_last_import"] = stamp
+    out["applehealth_age_days"] = (
+        (date.today() - datetime.fromisoformat(stamp).date()).days if stamp else None)
+    return out
+
+
+def print_readiness_check(data, max_age_days=2):
+    """Compact block the nightly planner reads before it decides anything."""
+    c = readiness_check(data, max_age_days)
+    print("=== TODAY'S READINESS CHECK ===")
+    for key, label in (("readiness", "Readiness"), ("hrv", "HRV"), ("resting_hr", "Resting HR")):
+        v, a = c["values"].get(key), c["ages"].get(key)
+        if v is None:
+            print(f"  {label:11s} — never logged")
+        else:
+            age = "today" if a == 0 else ("yesterday" if a == 1 else f"{a}d old")
+            flag = "  ⚠ STALE" if (a is not None and a > max_age_days) else ""
+            print(f"  {label:11s} {v:g}   ({age}){flag}")
+    ah_age = c["applehealth_age_days"]
+    if ah_age is None:
+        print("  Apple Health — never imported (manual export.zip only; no API)")
+    else:
+        print(f"  Apple Health — last import {ah_age}d ago"
+              + ("  ⚠ export a fresh one" if ah_age > 14 else ""))
+    print(f"  VERDICT: {c['verdict'].upper()}")
+    for r in c["reasons"]:
+        print(f"    • {r}")
+    if c["verdict"] == "stale":
+        print("  → Do NOT plan or re-send off these numbers. Re-sync first; if the sync "
+              "cannot run, say so in the plan rather than presenting old data as current.")
+    elif c["verdict"] == "back_off":
+        print("  → Scale TODAY down (volume ~30-40% less, cap intensity) and say why in the plan.")
+    return c
+
+
 def summary(data):
     print("=== Health & fitness metrics ===")
     h = data.get("height_cm")
@@ -183,6 +280,8 @@ def main():
     p.add_argument("--set-height", type=float, metavar="CM", help="set height in cm (enables BMI)")
     p.add_argument("--summary", action="store_true")
     p.add_argument("--due", action="store_true")
+    p.add_argument("--readiness-check", action="store_true",
+                   help="today's recovery numbers WITH their age + a train/back-off/stale verdict")
     args = p.parse_args()
 
     data = load()
@@ -205,7 +304,10 @@ def main():
         summary(data)
     if args.due:
         due(data)
-    if not (args.log or args.set_height or args.summary or args.due):
+    if args.readiness_check:
+        print_readiness_check(data)
+    if not (args.log or args.set_height or args.summary or args.due
+            or args.readiness_check):
         summary(data)
         print()
         due(data)

@@ -59,7 +59,10 @@ def equipment_ok(title, equipment, policy):
     Allowed if: title is explicitly allowed / a permitted cardio; else its HEVY
     equipment category is in allowed_categories. Explicit title_deny always blocks."""
     title = title or ""
-    if title in (policy.get("title_deny") or []):
+    # title_deny is a case-insensitive SUBSTRING match so one entry ("Pallof") covers
+    # every variant HEVY might name ("Pallof Press", "Half-Kneeling Pallof Press").
+    _low = title.lower()
+    if any(d.lower() in _low for d in (policy.get("title_deny") or []) if d.strip()):
         return False
     if title in (policy.get("title_allow") or []):
         return True
@@ -217,6 +220,11 @@ def make_sets(ex):
         n = 1
     n = max(1, n)
     reps = parse_int_reps(ex.get("reps"))
+    duration = None
+    m = re.fullmatch(r"\s*(\d+)\s*(s|sec|secs|seconds)\b.*", str(ex.get("reps") or ""),
+                     re.IGNORECASE)
+    if m:  # timed hold, e.g. "45 sec" or "45s/side"
+        duration, reps = int(m.group(1)), None
     weight = clean_kg_for_units(parse_weight_kg(ex.get("load")))
     # NB: HEVY's routine endpoint does NOT accept an `rpe` field on sets (that's a
     # logged-workout field). RPE targets are carried in the exercise notes instead.
@@ -225,7 +233,7 @@ def make_sets(ex):
         "weight_kg": weight,
         "reps": reps,
         "distance_meters": None,
-        "duration_seconds": None,
+        "duration_seconds": duration,
         "custom_metric": None,
     }
     return [dict(one) for _ in range(n)]
@@ -260,6 +268,12 @@ def collect_exercises(spec, include_warmup):
     if cond:
         for ex in cond.get("exercises", []) or []:
             out.append(ex)
+    # the closing core finisher goes in the routine too, so it can be checked off
+    core = spec.get("core_finisher")
+    if core:
+        for ex in core.get("exercises", []) or []:
+            if isinstance(ex, dict) and ex.get("name"):
+                out.append(ex)
     return out
 
 

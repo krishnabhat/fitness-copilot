@@ -237,6 +237,14 @@ def spec_to_markdown(spec):
         L.append("\n## Cool-down")
         for c in spec["cooldown"]:
             L.append(f"- **{c.get('name','')}** — {c.get('detail','')}")
+    if spec.get("core_finisher"):
+        y = spec["core_finisher"]
+        dur = f" (~{y['duration_min']} min)" if y.get("duration_min") else ""
+        L.append(f"\n## Core finisher{dur}")
+        if y.get("focus") or y.get("note"):
+            L.append("> " + " · ".join(x for x in (y.get("focus"), y.get("note")) if x) + "\n")
+        for mv in (y.get("exercises") or y.get("poses") or []):
+            L.append(f"- **{mv.get('name','')}** — {mv.get('detail','')}")
     for key, head in (("coaching_cues", "Coaching cues"), ("watch_outs", "Watch-outs")):
         if spec.get(key):
             L.append(f"\n## {head}")

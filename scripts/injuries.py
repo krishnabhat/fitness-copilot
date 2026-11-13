@@ -77,8 +77,10 @@ def open_or_update(part, severity=None, when=None, kind="injury"):
     when = when or date.today().isoformat()
     inj = _find_active(data, part)
     if inj is None:
+        # Seed last_checkin with the open date: the athlete just TOLD us about this, so
+        # the first proactive check-in belongs tomorrow, not sixty seconds from now.
         inj = {"part": part, "kind": kind, "opened": when, "readings": [],
-               "resolved": False, "resolved_date": None, "last_checkin": None}
+               "resolved": False, "resolved_date": None, "last_checkin": when}
         data["injuries"].append(inj)
     if severity is not None:
         inj["readings"].append({"date": when, "severity": int(severity)})

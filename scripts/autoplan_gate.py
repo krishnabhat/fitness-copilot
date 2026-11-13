@@ -24,6 +24,7 @@ Exit codes: 0 proceed · 10 skip · 2 error (wrapper treats non-zero as "don't p
 
 import json
 import os
+import subprocess
 import sys
 from datetime import date, datetime, timezone
 
@@ -91,6 +92,24 @@ def check():
     return 10
 
 
+def _refresh_plan(html_path):
+    """Rebuild a queued plan's HTML from its stored spec so the context panel carries
+    today's recovery numbers. Returns the refreshed path, or the original unchanged if
+    there's no spec or the rebuild fails — a slightly stale plan still beats no plan."""
+    spec = html_path[:-len(".html")] + ".spec.json" if html_path.endswith(".html") else None
+    if not spec or not os.path.exists(spec):
+        return html_path
+    skill = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        subprocess.run(
+            ["python3", os.path.join(skill, "scripts", "build_workout.py"), spec],
+            check=True, timeout=180, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print(f"refreshed context in {os.path.basename(html_path)}")
+    except (subprocess.SubprocessError, OSError) as e:
+        print(f"could not refresh {os.path.basename(html_path)} ({e}); sending as-is.")
+    return html_path
+
+
 def remind():
     """On a skipped (gated) night, re-send the pending workout HTML(s) to Telegram as
     a reminder. Guarded to fire at most once per day so the failsafe runs don't spam."""
@@ -120,9 +139,28 @@ def remind():
         print("no workout HTML found to send.")
         return
     creds = notify_telegram.load_creds()
-    notify_telegram.send_message(creds, f"⏳ Reminder: you still have {remaining} planned "
-                                 f"workout{'s' if remaining > 1 else ''} to do. "
-                                 f"Here {'they are' if remaining > 1 else 'it is'}:")
+
+    # Re-check recovery BEFORE re-sending. A queued plan can sit here for days behind
+    # the completion gate, and the recovery panel baked into its HTML is from the night
+    # it was planned — on 2026-11-03 the athlete trained off numbers from 2026-10-28.
+    # Rebuilding from the spec re-runs gather_context(), so the panel shows TODAY.
+    import health_metrics
+    check = health_metrics.readiness_check(health_metrics.load())
+    files = [_refresh_plan(f) for f in files]
+
+    head = (f"⏳ Reminder: you still have {remaining} planned "
+            f"workout{'s' if remaining > 1 else ''} to do. "
+            f"Here {'they are' if remaining > 1 else 'it is'}:")
+    if check["verdict"] == "back_off":
+        head += ("\n\n⚠️ Heads up — today's recovery says ease off: "
+                 + "; ".join(check["reasons"])
+                 + ". This plan was written for a different day, so cut the last set of "
+                   "each lift and keep intensity capped, or ask me for a lighter session.")
+    elif check["verdict"] == "stale":
+        head += ("\n\n⚠️ I couldn't get fresh recovery data ("
+                 + "; ".join(check["reasons"])
+                 + "), so treat the numbers on the plan as indicative, not current.")
+    notify_telegram.send_message(creds, head)
     for f in reversed(files):   # oldest pending first
         notify_telegram.send_document(creds, f, f"💪 {telegram_ingest._title_from_file(f)}")
     state["last_remind"] = today
